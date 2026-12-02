@@ -1,9 +1,10 @@
 locals {
-  roles = ["PIPELINE_ADMIN", "INGEST", "ANALYST", "SUPPORT", "PII_ADMIN"]
+  roles = ["PIPELINE_ADMIN", "INGEST", "ANALYST", "SUPPORT", "PII_ADMIN", "MARKETING"]
   demo_users = {
     ANALYST_USER   = "ANALYST"
     SUPPORT_USER   = "SUPPORT"
     PII_ADMIN_USER = "PII_ADMIN"
+    MARKETING_USER = "MARKETING"
   }
   demo_roles   = toset(values(local.demo_users))
   data_schemas = toset(["BRONZE", "SILVER", "GOLD"])
@@ -78,7 +79,7 @@ resource "snowflake_grant_privileges_to_account_role" "pipeline_integrations" {
 # Every role that owns or reads Iceberg tables needs USAGE on the external volume
 # (Horizon vended credentials fail otherwise).
 resource "snowflake_grant_privileges_to_account_role" "external_volume" {
-  for_each          = toset(["PIPELINE_ADMIN", "INGEST", "ANALYST", "SUPPORT", "PII_ADMIN"])
+  for_each          = toset(["PIPELINE_ADMIN", "INGEST", "ANALYST", "SUPPORT", "PII_ADMIN", "MARKETING"])
   account_role_name = snowflake_account_role.roles[each.value].name
   privileges        = ["USAGE"]
   on_account_object {
@@ -135,6 +136,28 @@ resource "snowflake_grant_privileges_to_account_role" "demo_future_select" {
       object_type_plural = each.value[2]
       in_schema          = snowflake_schema.schemas[each.value[1]].fully_qualified_name
     }
+  }
+}
+
+# Future grants skip tables created before this role existed.
+resource "snowflake_grant_privileges_to_account_role" "marketing_existing" {
+  for_each = {
+    "SILVER.CUSTOMERS_SCD2"            = "ICEBERG TABLE"
+    "SILVER.CUSTOMERS_CURRENT"         = "ICEBERG TABLE"
+    "SILVER.PRODUCTS"                  = "ICEBERG TABLE"
+    "SILVER.RETURNS"                   = "ICEBERG TABLE"
+    "GOLD.CUSTOMER_LTV"                = "ICEBERG TABLE"
+    "GOLD.DAILY_SALES_BY_CATEGORY"     = "ICEBERG TABLE"
+    "GOLD.RETURN_RATES"                = "ICEBERG TABLE"
+    "SILVER.ORDERS_LATEST"             = "DYNAMIC TABLE"
+    "SILVER.CLICKSTREAM"               = "DYNAMIC TABLE"
+    "GOLD.ORDERS_BY_COUNTRY_STATUS_RT" = "DYNAMIC TABLE"
+  }
+  account_role_name = snowflake_account_role.roles["MARKETING"].name
+  privileges        = ["SELECT"]
+  on_schema_object {
+    object_type = each.value
+    object_name = "LAKEHOUSE.${each.key}"
   }
 }
 

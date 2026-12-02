@@ -46,7 +46,13 @@ terraform.rc
 # TBD lakehouse exercise
 .env
 .secrets/
+*.p8
+*.pem
+*service-account*.json
 .state/
+dbt_packages/
+logs/
+target/
 bootstrap/terraform.tfstate*
 dbt/target/
 dbt/logs/
